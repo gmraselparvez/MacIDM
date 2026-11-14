@@ -106,6 +106,10 @@
     .btn.err { background: rgba(200, 50, 40, .95); }
     .btn svg { width: 14px; height: 14px; fill: #fff; }
     .caret { margin-left: 2px; opacity: .85; }
+    .close { display: flex; align-items: center; margin: -6px -11px -6px 2px; padding: 0 9px; align-self: stretch;
+      border-left: 1px solid rgba(255,255,255,.3); border-radius: 0 8px 8px 0; }
+    .close:hover { background: rgba(0,0,0,.18); }
+    .btn .close svg { width: 8px; height: 8px; fill: none; stroke: #fff; stroke-width: 2; }
     .menu { display: none; margin-top: 4px; min-width: 250px; max-width: 340px; padding: 4px; border-radius: 10px;
       background: rgba(32, 32, 36, .97); color: #f2f2f2; box-shadow: 0 6px 24px rgba(0,0,0,.45); }
     .item { all: initial; display: flex; justify-content: space-between; gap: 14px; box-sizing: border-box; width: 100%;
@@ -126,7 +130,7 @@
     hr { border: 0; border-top: 1px solid rgba(255,255,255,.12); margin: 4px 6px; }
   </style>
   <div class="wrap">
-    <button class="btn" title="Download with MacIDM"><svg viewBox="0 0 16 16"><path d="M7 1h2v7h3l-4 4-4-4h3zM2 13h12v2H2z"/></svg><span class="label">Download this video</span><span class="caret">▾</span></button>
+    <button class="btn" title="Download with MacIDM"><svg viewBox="0 0 16 16"><path d="M7 1h2v7h3l-4 4-4-4h3zM2 13h12v2H2z"/></svg><span class="label">Download this video</span><span class="caret">▾</span><span class="close" title="Hide for this video"><svg viewBox="0 0 8 8"><path d="M1 1l6 6M7 1L1 7"/></svg></span></button>
     <div class="menu"></div>
   </div>`;
   const wrap = shadow.querySelector(".wrap");
@@ -134,6 +138,9 @@
   const label = shadow.querySelector(".label");
   const caret = shadow.querySelector(".caret");
   const menu = shadow.querySelector(".menu");
+  const closeButton = shadow.querySelector(".close");
+  // Videos the user closed the button on; it stays away until the page reloads.
+  const dismissed = new WeakSet();
 
   let current = null;
   let hideTimer = null;
@@ -186,7 +193,7 @@
   function videoAt(x, y) {
     for (const v of document.querySelectorAll("video")) {
       const r = v.getBoundingClientRect();
-      if (r.width < 200 || r.height < 110) continue; // skip thumbnails and tiny previews
+      if (r.width < 200 || r.height < 110 || dismissed.has(v)) continue; // skip thumbnails and tiny previews
       if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return v;
     }
     return null;
@@ -225,7 +232,7 @@
     let bestArea = 0;
     for (const v of document.querySelectorAll("video")) {
       const r = v.getBoundingClientRect();
-      if (r.width < 200 || r.height < 110) continue;
+      if (r.width < 200 || r.height < 110 || dismissed.has(v)) continue;
       const w = Math.min(r.right, innerWidth) - Math.max(r.left, 0);
       const h = Math.min(r.bottom, innerHeight) - Math.max(r.top, 0);
       const area = w > 0 && h > 0 ? w * h : 0;
@@ -397,6 +404,12 @@
   button.addEventListener("click", async (e) => {
     e.preventDefault();
     e.stopPropagation();
+    if (closeButton.contains(e.target)) {
+      if (current) dismissed.add(current);
+      hide(true);
+      scheduleUpdate();
+      return;
+    }
     if (!current || busy) return;
     if (menuOpen) { closeMenu(); return; }
     const src = current.currentSrc || current.src || "";
