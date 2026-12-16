@@ -210,7 +210,7 @@
 
   // On feeds (Facebook, Instagram, X, Reddit…) the page URL isn't the video's own page.
   // Look around the video for a link to its post, which the video grabber can use.
-  const PERMALINK = /\/(videos?|reels?|watch|status|shorts|p|comments)\/|[?&]v=|\/watch\/?\?/i;
+  const PERMALINK = /\/(videos?|reels?|watch|status|shorts|p|comments|pin|posts)\/|\/share\/[vrp]\/|\/(permalink|story)\.php|[?&]v=|\/watch\/?\?/i;
   function permalinkFor(video) {
     if (PERMALINK.test(location.pathname + location.search)) return location.href;
     let node = video;

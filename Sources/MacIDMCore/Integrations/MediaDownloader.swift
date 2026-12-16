@@ -77,10 +77,12 @@ public actor MediaDownloader {
             }
         }
 
+        let all = item.headers ?? [:]
+        let first = YTDLPService.firstTryHeaders(all, url: item.url)
         do {
-            try await runYtDlp(ytdlp, media: media, dir: dir, headers: YTDLPService.withoutCookies(item.headers ?? [:]))
-        } catch MediaError.loginRequired where item.headers?["Cookie"] != nil {
-            try await runYtDlp(ytdlp, media: media, dir: dir, headers: item.headers ?? [:])
+            try await runYtDlp(ytdlp, media: media, dir: dir, headers: first)
+        } catch let error as MediaError where error != .drmProtected && first["Cookie"] == nil && all["Cookie"] != nil {
+            try await runYtDlp(ytdlp, media: media, dir: dir, headers: all)
         }
     }
 
@@ -88,11 +90,11 @@ public actor MediaDownloader {
 
     private func resolve(_ ytdlp: URL, media: MediaRequest) async throws -> ResolvedMedia? {
         let headers = item.headers ?? [:]
+        let first = YTDLPService.firstTryHeaders(headers, url: item.url)
         do {
             return try await YTDLPService.resolveStreams(url: item.url, choice: media.choice, ytdlp: ytdlp,
-                                                         headers: YTDLPService.withoutCookies(headers),
-                                                         jsRuntime: config.jsRuntimePath)
-        } catch MediaError.loginRequired where headers["Cookie"] != nil {
+                                                         headers: first, jsRuntime: config.jsRuntimePath)
+        } catch let error as MediaError where error != .drmProtected && first["Cookie"] == nil && headers["Cookie"] != nil {
             return try await YTDLPService.resolveStreams(url: item.url, choice: media.choice, ytdlp: ytdlp,
                                                          headers: headers, jsRuntime: config.jsRuntimePath)
         }

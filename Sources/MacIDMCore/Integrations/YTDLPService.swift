@@ -273,7 +273,14 @@ public enum YTDLPService {
     }
 
     /// The browser's cookies make YouTube treat yt-dlp as a signed-in web client, which can hide every
-    /// format. So cookies are only sent on a retry, when the site says sign-in is needed.
+    /// format. So for YouTube cookies are only sent on a retry. Other sites (Facebook, Pinterest…) often
+    /// need them to show the video at all, so they keep them from the start.
+    public static func firstTryHeaders(_ headers: [String: String], url: URL) -> [String: String] {
+        let host = url.host?.lowercased() ?? ""
+        let youtube = ["youtube.com", "youtu.be", "youtube-nocookie.com"].contains { host == $0 || host.hasSuffix("." + $0) }
+        return youtube ? withoutCookies(headers) : headers
+    }
+
     public static func withoutCookies(_ headers: [String: String]) -> [String: String] {
         headers.filter { $0.key.caseInsensitiveCompare("Cookie") != .orderedSame && $0.key.caseInsensitiveCompare("User-Agent") != .orderedSame }
     }
@@ -295,9 +302,10 @@ public enum YTDLPService {
             guard info.formats.contains(where: { $0.hasVideo || $0.hasAudio }) else { throw MediaError.noFormats }
             return info
         }
+        let first = firstTryHeaders(headers, url: url)
         do {
-            return try await attempt(withoutCookies(headers))
-        } catch let error as MediaError where (error == .loginRequired || error == .noFormats) && headers["Cookie"] != nil {
+            return try await attempt(first)
+        } catch let error as MediaError where error != .drmProtected && first["Cookie"] == nil && headers["Cookie"] != nil {
             return try await attempt(headers)
         }
     }
